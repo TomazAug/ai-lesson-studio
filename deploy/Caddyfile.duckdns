@@ -1,0 +1,46 @@
+{
+	admin off
+	# DNS-01: valida pelo registro TXT do DNS, entao nao usa porta nenhuma.
+	# E por isso que funciona aqui, com 80/443 pertencendo a outra stack.
+	email {$ACME_EMAIL}
+}
+
+{$ALS_DOMAIN}:8443 {
+	tls {
+		dns duckdns {env.DUCKDNS_TOKEN}
+		resolvers 1.1.1.1 8.8.8.8
+	}
+
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	request_body {
+		max_size 64MB
+	}
+
+	reverse_proxy app:8797 {
+		header_up X-Forwarded-Proto {scheme}
+		flush_interval -1
+		transport http {
+			read_timeout 30m
+			write_timeout 30m
+		}
+	}
+}
+
+# Porta de conveniencia, em HTTP puro.
+#
+# O Chrome assume http:// quando a porta nao e a padrao, entao quem digita
+# "host:8443" acaba mandando texto puro para um servidor TLS e ve um erro cru
+# ("Client sent an HTTP request to an HTTPS server"). Esta porta existe apenas
+# para mandar essa pessoa para o endereco certo.
+:8080 {
+	redir https://{$ALS_DOMAIN}:8443{uri} permanent
+}

@@ -1,0 +1,35 @@
+{
+  "name": "ai-lesson-studio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,web -c cyan,magenta \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "npm -w server run dev",
+    "dev:web": "npm -w web run dev",
+    "build": "npm -w web run build && npm -w server run build",
+    "start": "npm -w server run start",
+    "test": "npm -w server run test && npm run test:web",
+    "setup": "npm install && npx playwright install chromium",
+    "doctor": "npm -w server run doctor",
+    "test:e2e": "node scripts/e2e.mjs",
+    "test:e2e:long": "node scripts/e2e.mjs --long",
+    "slides:preview": "node scripts/slide-preview.mjs",
+    "test:cancel": "node scripts/cancel-check.mjs",
+    "test:fish": "node scripts/fish-check.mjs",
+    "test:web": "tsx --test \"web/src/**/*.test.ts\"",
+    "test:audience": "node scripts/audience-check.mjs",
+    "covers:preview": "node scripts/cover-preview.mjs",
+    "slides:stress": "node scripts/slide-stress.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

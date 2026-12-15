@@ -1,0 +1,81 @@
+# AI Lesson Studio — stack isolada.
+#
+# ISOLAMENTO (requisito): nada aqui encosta em outros projetos do servidor.
+#   - project name proprio  -> "docker compose" so enxerga estes containers
+#   - rede propria          -> als-net
+#   - volumes proprios      -> prefixo als-
+#   - porta propria         -> apenas ALS_HTTPS_PORT no host
+# As portas 80/443 pertencem a outra stack e NAO sao tocadas.
+name: ai-lesson-studio
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: ai-lesson-studio:local
+    container_name: als-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: "8797"
+      # Precisa ser 0.0.0.0 dentro do container para o Caddy alcancar.
+      HOST: 0.0.0.0
+      STORAGE_DIR: /data
+      # O Chromium renderiza os slides a partir do proprio processo.
+      WEB_ORIGIN: http://127.0.0.1:8797
+      TRUST_PROXY: "true"
+    volumes:
+      - als-storage:/data
+    networks:
+      - als
+    # Chromium precisa de mais memoria compartilhada que o padrao de 64MB.
+    shm_size: 1gb
+    # Render de video e pesado: limita para nao competir com o resto do host.
+    deploy:
+      resources:
+        limits:
+          cpus: "${ALS_CPU_LIMIT:-2.0}"
+          memory: "${ALS_MEM_LIMIT:-3g}"
+
+  caddy:
+    # Imagem propria: o Caddy oficial nao traz plugins de DNS, e o desafio
+    # DNS-01 (unico possivel aqui, com 80/443 ocupadas) precisa de um.
+    build:
+      context: .
+      dockerfile: Dockerfile.caddy
+    image: als-caddy:local
+    container_name: als-caddy
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "${ALS_HTTPS_PORT:-8443}:8443"
+      # Redireciona quem chegar em HTTP puro para a versao segura.
+      - "${ALS_HTTP_PORT:-8080}:8080"
+    environment:
+      ALS_DOMAIN: "${ALS_DOMAIN:-localhost}"
+      DUCKDNS_TOKEN: "${DUCKDNS_TOKEN:-}"
+      ACME_EMAIL: "${ACME_EMAIL:-}"
+    volumes:
+      # Troque ALS_CADDYFILE no .env para migrar entre certificado interno
+      # e Let's Encrypt via DNS-01. Nenhuma outra mudanca e necessaria.
+      - ./${ALS_CADDYFILE:-Caddyfile.internal}:/etc/caddy/Caddyfile:ro
+      - als-caddy-data:/data
+      - als-caddy-config:/config
+    networks:
+      - als
+
+networks:
+  als:
+    name: als-net
+
+volumes:
+  als-storage:
+    name: als-storage
+  als-caddy-data:
+    name: als-caddy-data
+  als-caddy-config:
+    name: als-caddy-config

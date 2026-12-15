@@ -1,0 +1,7 @@
+# Caddy com o plugin de DNS da DuckDNS, necessario para o desafio DNS-01.
+# O binario oficial nao traz plugins, entao ele e recompilado com xcaddy.
+FROM caddy:2-builder-alpine AS builder
+RUN xcaddy build --with github.com/caddy-dns/duckdns
+
+FROM caddy:2-alpine
+COPY --from=builder /usr/bin/caddy /usr/bin/caddy

@@ -1,0 +1,40 @@
+{
+	admin off
+	# Sem ACME aqui: as portas 80/443 pertencem a outra stack, entao os desafios
+	# HTTP-01/TLS-ALPN-01 nao estao disponiveis. Use Caddyfile.duckdns para um
+	# certificado confiavel via DNS-01, que nao depende de porta.
+}
+
+{$ALS_DOMAIN}:8443 {
+	tls internal
+
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# Amostras de voz e imagens sobem por aqui.
+	request_body {
+		max_size 64MB
+	}
+
+	reverse_proxy app:8797 {
+		header_up X-Forwarded-Proto {scheme}
+		# O progresso da geracao e um stream SSE: nao pode ser bufferizado.
+		flush_interval -1
+		transport http {
+			read_timeout 30m
+			write_timeout 30m
+		}
+	}
+}
+
+# Porta de conveniencia, em HTTP puro. Ver o comentario equivalente em
+# Caddyfile.duckdns.
+:8080 {
+	redir https://{$ALS_DOMAIN}:8443{uri} permanent
+}
